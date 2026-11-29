@@ -67,9 +67,11 @@ function App() {
 
     // ─── Carga inicial de datos ───────────────────────────────────────────────
     useEffect(() => {
+        // La configuración visual (nombre del negocio, logo) es pública:
+        // se carga también sin sesión para que el login tenga su título.
+        dispatch(fetchFrontSetting());
         if (token) {
             dispatch(fetchConfig());
-            dispatch(fetchFrontSetting());
             dispatch(fetchMyStores());
         }
     }, []);
