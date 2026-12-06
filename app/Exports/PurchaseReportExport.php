@@ -8,14 +8,11 @@ use App\Models\Warehouse;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * Excel del Informe de compras: hoja "Compras" (resumen, detalle y total),
@@ -31,8 +28,6 @@ class PurchaseReportExport
         Purchase::PENDING => 'Pendiente',
         Purchase::ORDERED => 'Ordenada',
     ];
-
-    private const FOLDER = 'excel/compras';
 
     private ?string $startDate;
 
@@ -64,15 +59,10 @@ class PurchaseReportExport
         $this->search = trim((string) ($filters['search'] ?? ''));
     }
 
-    /** Guarda el archivo y devuelve su ruta en el disco. La carpeta al azar evita que alguien adivine la dirección. */
+    /** Guarda el archivo y devuelve su ruta en el disco. */
     public function store(): string
     {
-        $this->deleteOldFiles();
-        $path = self::FOLDER.'/'.Str::random(40).'/informe-compras-'.now('America/Guayaquil')->format('Y-m-d-His').'.xlsx';
-        Storage::makeDirectory(dirname($path));
-        (new Xlsx($this->build()))->save(Storage::path($path));
-
-        return $path;
+        return $this->storeTemporary('excel/compras', 'informe-compras');
     }
 
     public function build(): Spreadsheet
@@ -367,19 +357,6 @@ class PurchaseReportExport
             return Carbon::createFromFormat('Y-m-d', $value)->format('Y-m-d');
         } catch (\Throwable) {
             return null;
-        }
-    }
-
-    /** Los archivos solo sirven para la descarga del momento: se borran a la media hora. */
-    private function deleteOldFiles(): void
-    {
-        $limit = now()->subMinutes(30)->getTimestamp();
-        foreach (Storage::directories(self::FOLDER) as $directory) {
-            $files = Storage::files($directory);
-            $newest = collect($files)->map(fn ($file) => Storage::lastModified($file))->max() ?? 0;
-            if ($newest < $limit) {
-                Storage::deleteDirectory($directory);
-            }
         }
     }
 }

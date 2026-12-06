@@ -568,6 +568,7 @@ Route::middleware(['auth:sanctum', 'store.context'])->group(function () {
 
     // profit loss report
     Route::get('profit-loss-report', [ReportAPIController::class, 'getProfitLossReport']);
+    Route::get('profit-loss-report-excel', [ReportAPIController::class, 'getProfitLossReportExcel']);
 
     // best customers report
 
