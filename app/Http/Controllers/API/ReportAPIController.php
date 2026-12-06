@@ -149,12 +149,26 @@ class ReportAPIController extends AppBaseController
 
     public function getPurchaseReportExcel(Request $request): JsonResponse
     {
-        if (Storage::exists('excel/purchases-report-excel.xlsx')) {
-            Storage::delete('excel/purchases-report-excel.xlsx');
-        }
-        Excel::store(new PurchaseReportExport, 'excel/purchases-report-excel.xlsx');
+        $filters = $request->validate([
+            'start_date' => ['nullable', 'string', 'max:20'],
+            'end_date' => ['nullable', 'string', 'max:20'],
+            'status' => ['nullable', 'string', 'max:5'],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+        $user = Auth::user();
 
-        $data['total_purchase_excel_url'] = Storage::url('excel/purchases-report-excel.xlsx');
+        $path = (new PurchaseReportExport(
+            $filters,
+            $this->currentStoreId(),
+            $this->restrictedWarehouseId(),
+            (string) (getSettingValue('company_name') ?: 'EcuaPOS'),
+            trim(($user?->first_name ?? '').' '.($user?->last_name ?? '')),
+        ))->store();
+
+        // El archivo viejo de nombre fijo quedaba a la vista de cualquiera que conociera la dirección.
+        Storage::delete('excel/purchases-report-excel.xlsx');
+
+        $data['total_purchase_excel_url'] = Storage::url($path);
 
         return $this->sendResponse($data, 'Purchase Report retrieved successfully');
     }
