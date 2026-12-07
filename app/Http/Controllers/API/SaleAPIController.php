@@ -18,11 +18,13 @@ use App\Models\Setting;
 use App\Models\Warehouse;
 use App\Repositories\SaleRepository;
 use App\Services\ElectronicInvoiceRequestService;
+use App\Support\DirectDownload;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -187,7 +189,7 @@ class SaleAPIController extends AppBaseController
      * rango de fechas, etc.), con el mismo total agregado que ya se
      * muestra en pantalla, para que web/Excel/PDF siempre coincidan.
      */
-    public function salesReportPdf(Request $request): JsonResponse
+    public function salesReportPdf(Request $request): Response
     {
         $sales = $this->applySaleFilters(Sale::query(), $request)
             ->with('warehouse', 'customer', 'payments')
@@ -211,25 +213,13 @@ class SaleAPIController extends AppBaseController
             'end_date' => $request->get('end_date'),
         ];
 
-        if (Storage::exists('pdf/sales-report.pdf')) {
-            Storage::delete('pdf/sales-report.pdf');
-        }
-
         $pdf = Pdf::loadView('pdf.sale-report-pdf', compact('sales', 'totals', 'filters'))
             ->setOptions([
                 'tempDir' => public_path(),
                 'chroot' => public_path(),
             ]);
 
-        Storage::disk(config('app.media_disc'))->put('pdf/sales-report.pdf', $pdf->output());
-
-        // El nombre del archivo es siempre el mismo (se sobreescribe en cada
-        // descarga), así que el navegador puede quedarse con una copia en
-        // caché de una descarga anterior. Un parámetro único en la URL
-        // fuerza a que siempre pida el archivo fresco.
-        $data['sale_report_pdf_url'] = Storage::url('pdf/sales-report.pdf') . '?v=' . time();
-
-        return $this->sendResponse($data, 'PDF retrieved successfully');
+        return DirectDownload::pdf($pdf->output(), 'Reporte-de-ventas.pdf');
     }
 
     public function store(CreateSaleRequest $request): SaleResource
@@ -322,7 +312,7 @@ class SaleAPIController extends AppBaseController
      * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist
      * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig
      */
-    public function pdfDownload(Sale $sale): JsonResponse
+    public function pdfDownload(Sale $sale): Response
     {
         $this->authorizeWarehouseAccess($sale->warehouse_id);
         $sale = $sale->load(
@@ -331,21 +321,13 @@ class SaleAPIController extends AppBaseController
             'saleItems.productPresentation.variationType',
             'payments'
         );
-        $data = [];
-
-        if (Storage::exists('pdf/Sale-' . $sale->reference_code . '.pdf')) {
-            Storage::delete('pdf/Sale-' . $sale->reference_code . '.pdf');
-        }
 
         $pdf = PDF::loadView('pdf.sale-pdf', compact('sale'))->setOption([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
 
-        Storage::disk(config('app.media_disc'))->put('pdf/Sale-' . $sale->reference_code . '.pdf', $pdf->output());
-        $data['sale_pdf_url'] = Storage::url('pdf/Sale-' . $sale->reference_code . '.pdf');
-
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Venta-'.$sale->reference_code.'.pdf');
     }
 
     public function saleInfo(Sale $sale): JsonResponse

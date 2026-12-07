@@ -40,6 +40,7 @@ use App\Repositories\ManageStockRepository;
 use App\Repositories\PurchaseRepository;
 use App\Repositories\PurchaseReturnRepository;
 use App\Repositories\SupplierRepository;
+use App\Support\DirectDownload;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -47,9 +48,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
-use Illuminate\Support\Facades\Storage;
-use Maatwebsite\Excel\Facades\Excel;
 use Spatie\QueryBuilder\QueryBuilder;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportAPIController extends AppBaseController
 {
@@ -78,79 +78,37 @@ class ReportAPIController extends AppBaseController
         $this->customerRepository = $customerRepository;
     }
 
-    public function getWarehouseSaleReportExcel(Request $request): JsonResponse
+    public function getWarehouseSaleReportExcel(Request $request): BinaryFileResponse
     {
-        if (Storage::exists('excel/sale-report-pdf.xlsx')) {
-            Storage::delete('excel/sale-report-pdf.xlsx');
-        }
-        Excel::store(new SalesWarehouseReportExport, 'excel/sale-report-excel.xlsx');
-
-        $data['sale_excel_url'] = Storage::url('excel/sale-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'Sale Report retrieved successfully');
+        return DirectDownload::excel(new SalesWarehouseReportExport, 'Reporte-de-ventas.xlsx');
     }
 
-    public function getWarehousePurchaseReportExcel(Request $request): JsonResponse
+    public function getWarehousePurchaseReportExcel(Request $request): BinaryFileResponse
     {
-        if (Storage::exists('excel/purchase-report-pdf.xlsx')) {
-            Storage::delete('excel/purchase-report-pdf.xlsx');
-        }
-        Excel::store(new PurchasesWarehouseReportExport, 'excel/purchase-report-excel.xlsx');
-
-        $data['purchase_excel_url'] = Storage::url('excel/purchase-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'purchase Report retrieved successfully');
+        return DirectDownload::excel(new PurchasesWarehouseReportExport, 'Reporte-de-compras.xlsx');
     }
 
-    public function getWarehouseSaleReturnReportExcel(Request $request): JsonResponse
+    public function getWarehouseSaleReturnReportExcel(Request $request): BinaryFileResponse
     {
-        if (Storage::exists('excel/sale-return-report-excel.xlsx')) {
-            Storage::delete('excel/sale-return-report-excel.xlsx');
-        }
-        Excel::store(new SaleReturnWarehouseReportExport, 'excel/sale-return-report-excel.xlsx');
-
-        $data['sale_return_excel_url'] = Storage::url('excel/sale-return-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'sale return Report retrieved successfully');
+        return DirectDownload::excel(new SaleReturnWarehouseReportExport, 'Devoluciones-de-venta.xlsx');
     }
 
-    public function getWarehousePurchaseReturnReportExcel(Request $request): JsonResponse
+    public function getWarehousePurchaseReturnReportExcel(Request $request): BinaryFileResponse
     {
-        if (Storage::exists('excel/purchase-return-report-excel.xlsx')) {
-            Storage::delete('excel/purchase-return-report-excel.xlsx');
-        }
-        Excel::store(new PurchaseReturnWarehouseReportExport, 'excel/purchase-return-report-excel.xlsx');
-
-        $data['purchase_return_excel_url'] = Storage::url('excel/purchase-return-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'purchase return Report retrieved successfully');
+        return DirectDownload::excel(new PurchaseReturnWarehouseReportExport, 'Devoluciones-de-compra.xlsx');
     }
 
-    public function getWarehouseExpenseReportExcel(Request $request): JsonResponse
+    public function getWarehouseExpenseReportExcel(Request $request): BinaryFileResponse
     {
-        if (Storage::exists('excel/expense-report-excel.xlsx')) {
-            Storage::delete('excel/expense-report-excel.xlsx');
-        }
-        Excel::store(new ExpenseWarehouseReportExport, 'excel/expense-report-excel.xlsx');
-
-        $data['expense_excel_url'] = Storage::url('excel/expense-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'expenses Report retrieved successfully');
+        return DirectDownload::excel(new ExpenseWarehouseReportExport, 'Gastos.xlsx');
     }
 
-    public function getSalesReportExcel(Request $request): JsonResponse
+    public function getSalesReportExcel(Request $request): BinaryFileResponse
     {
-        if (Storage::exists('excel/total-sales-report-excel.xlsx')) {
-            Storage::delete('excel/total-sales-report-excel.xlsx');
-        }
-        Excel::store(new SaleReportExport, 'excel/total-sales-report-excel.xlsx');
-
-        $data['total_sale_excel_url'] = Storage::url('excel/total-sales-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'Sale Report retrieved successfully');
+        return DirectDownload::excel(new SaleReportExport, 'Total-de-ventas.xlsx');
     }
 
-    public function getPurchaseReportExcel(Request $request): JsonResponse
+    public function getPurchaseReportExcel(Request $request): BinaryFileResponse
     {
         $filters = $request->validate([
             'start_date' => ['nullable', 'string', 'max:20'],
@@ -160,32 +118,18 @@ class ReportAPIController extends AppBaseController
         ]);
         $user = Auth::user();
 
-        $path = (new PurchaseReportExport(
+        return (new PurchaseReportExport(
             $filters,
             $this->currentStoreId(),
             $this->restrictedWarehouseId(),
             (string) (getSettingValue('company_name') ?: 'EcuaPOS'),
             trim(($user?->first_name ?? '').' '.($user?->last_name ?? '')),
-        ))->store();
-
-        // El archivo viejo de nombre fijo quedaba a la vista de cualquiera que conociera la dirección.
-        Storage::delete('excel/purchases-report-excel.xlsx');
-
-        $data['total_purchase_excel_url'] = Storage::url($path);
-
-        return $this->sendResponse($data, 'Purchase Report retrieved successfully');
+        ))->download();
     }
 
-    public function getSellingProductReportExcel(): JsonResponse
+    public function getSellingProductReportExcel(): BinaryFileResponse
     {
-        if (Storage::exists('excel/top-selling-product-report-excel.xlsx')) {
-            Storage::delete('excel/top-selling-product-report-excel.xlsx');
-        }
-        Excel::store(new TopSellingProductReportExport, 'excel/top-selling-product-report-excel.xlsx');
-
-        $data['top_selling_product_excel_url'] = Storage::url('excel/top-selling-product-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'Top selling product Report retrieved successfully');
+        return DirectDownload::excel(new TopSellingProductReportExport, 'Productos-mas-vendidos.xlsx');
     }
 
     /**
@@ -243,7 +187,7 @@ class ReportAPIController extends AppBaseController
         ];
     }
 
-    public function stockReportExcel(Request $request): JsonResponse
+    public function stockReportExcel(Request $request): BinaryFileResponse
     {
         $validated = $request->validate([
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
@@ -253,69 +197,28 @@ class ReportAPIController extends AppBaseController
         ]);
         $this->authorizeWarehouseAccess((int) $validated['warehouse_id']);
 
-        // Un nombre por tienda/usuario evita que dos clientes descarguen el
-        // archivo temporal generado por otra sesión en hosting compartido.
-        $fileName = sprintf(
-            'excel/stock-report-%s-%s.xlsx',
-            $this->currentStoreId() ?? 'store',
-            Auth::id() ?? 'user'
-        );
-        if (Storage::exists($fileName)) {
-            Storage::delete($fileName);
-        }
-        Excel::store(new StockReportExport($validated), $fileName);
 
-        $data['stock_report_excel_url'] = Storage::url($fileName);
-
-        return $this->sendResponse($data, 'Stock Report retrieved successfully');
+        return DirectDownload::excel(new StockReportExport($validated), 'Existencias.xlsx');
     }
 
-    public function getProductSaleReportExport(): JsonResponse
+    public function getProductSaleReportExport(): BinaryFileResponse
     {
-        if (Storage::exists('excel/product-sales-report-excel.xlsx')) {
-            Storage::delete('excel/product-sales-report-excel.xlsx');
-        }
-        Excel::store(new ProductSaleReportExport, 'excel/product-sales-report-excel.xlsx');
-
-        $data['product_sale_report_excel_url'] = Storage::url('excel/product-sales-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'Product sales Report retrieved successfully');
+        return DirectDownload::excel(new ProductSaleReportExport, 'Ventas-del-producto.xlsx');
     }
 
-    public function getPurchaseProductReportExport(): JsonResponse
+    public function getPurchaseProductReportExport(): BinaryFileResponse
     {
-        if (Storage::exists('excel/product-purchases-report-excel.xlsx')) {
-            Storage::delete('excel/product-purchases-report-excel.xlsx');
-        }
-        Excel::store(new ProductPurchaseReportExport, 'excel/product-purchases-report-excel.xlsx');
-
-        $data['product_purchase_report_url'] = Storage::url('excel/product-purchases-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'Product purchases retrieved successfully');
+        return DirectDownload::excel(new ProductPurchaseReportExport, 'Compras-del-producto.xlsx');
     }
 
-    public function getSaleReturnProductReportExport(): JsonResponse
+    public function getSaleReturnProductReportExport(): BinaryFileResponse
     {
-        if (Storage::exists('excel/product-sale-return-report-excel.xlsx')) {
-            Storage::delete('excel/product-sale-return-report-excel.xlsx');
-        }
-        Excel::store(new ProductSaleReturnReportExport, 'excel/product-sale-return-report-excel.xlsx');
-
-        $data['product_sale_return_report_url'] = Storage::url('excel/product-sale-return-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'Product sale returns retrieved successfully');
+        return DirectDownload::excel(new ProductSaleReturnReportExport, 'Devoluciones-de-venta-del-producto.xlsx');
     }
 
-    public function getPurchaseReturnProductReportExport(): JsonResponse
+    public function getPurchaseReturnProductReportExport(): BinaryFileResponse
     {
-        if (Storage::exists('excel/product-purchase-return-report-excel.xlsx')) {
-            Storage::delete('excel/product-purchase-return-report-excel.xlsx');
-        }
-        Excel::store(new ProductPurchaseReturnReportExport, 'excel/product-purchase-return-report-excel.xlsx');
-
-        $data['product_purchase_return_report_url'] = Storage::url('excel/product-purchase-return-report-excel.xlsx');
-
-        return $this->sendResponse($data, 'Product sale returns retrieved successfully');
+        return DirectDownload::excel(new ProductPurchaseReturnReportExport, 'Devoluciones-de-compra-del-producto.xlsx');
     }
 
     public function getProductQuantity(Request $request): JsonResponse
@@ -727,7 +630,7 @@ class ReportAPIController extends AppBaseController
 
     }
 
-    public function getProfitLossReportExcel(Request $request): JsonResponse
+    public function getProfitLossReportExcel(Request $request): BinaryFileResponse
     {
         $validated = $request->validate([
             'start_date' => ['required', 'date'],
@@ -747,20 +650,16 @@ class ReportAPIController extends AppBaseController
             $warehouseId
         );
 
-        $path = (new ProfitLossReportExport(
+        return (new ProfitLossReportExport(
             $report,
             (string) (getSettingValue('company_name') ?: 'EcuaPOS'),
             trim(($user?->first_name ?? '').' '.($user?->last_name ?? '')),
             $warehouseId ? Warehouse::whereKey($warehouseId)->value('name') : null,
-        ))->store();
-
-        return $this->sendResponse([
-            'profit_loss_excel_url' => Storage::url($path),
-        ], 'Profit loss report excel generated successfully');
+        ))->download();
     }
 
     /** Excel del pedido sugerido (Existencias → Qué pedir), por proveedor. */
-    public function replenishmentExcel(Request $request): JsonResponse
+    public function replenishmentExcel(Request $request): BinaryFileResponse
     {
         $validated = $request->validate(ManageStockAPIController::replenishmentRules());
         $warehouseId = (int) $validated['warehouse_id'];
@@ -775,16 +674,12 @@ class ReportAPIController extends AppBaseController
             $validated
         );
 
-        $path = (new ReplenishmentOrderExport(
+        return (new ReplenishmentOrderExport(
             $analysis,
             (string) (getSettingValue('company_name') ?: 'EcuaPOS'),
             trim(($user?->first_name ?? '').' '.($user?->last_name ?? '')),
             (string) Warehouse::whereKey($warehouseId)->value('name'),
-        ))->store();
-
-        return $this->sendResponse([
-            'replenishment_excel_url' => Storage::url($path),
-        ], 'Replenishment excel generated successfully');
+        ))->download();
     }
 
     public function getCustomerReport(Request $request)

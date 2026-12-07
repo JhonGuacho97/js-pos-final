@@ -1,13 +1,13 @@
-import apiConfig from '../../config/apiConfig';
 import { toastType } from '../../constants';
 import { addToast } from './toastAction';
 import { setLoading } from './loadingAction';
+import { downloadProtectedFile, openProtectedPdf } from '../../utils/protectedFile';
 
 /**
  * Generic Excel report downloader.
  *
  * @param {string} endpoint  - Full API path with query params already included.
- * @param {string} responseKey - Key inside response.data.data that holds the URL.
+ * @param {string} _responseKey - Ya no se usa: el servidor entrega el archivo directo.
  * @param {Function} [onSuccess] - Optional callback after download starts (e.g. setIsWarehouseValue(false)).
  * @param {boolean} [isLoading=true] - Whether to show/hide global loading spinner.
  *
@@ -34,18 +34,14 @@ import { setLoading } from './loadingAction';
  *     () => setIsWarehouseValue(false)
  *   ));
  */
-export const downloadExcel = (endpoint, responseKey, onSuccess = null, isLoading = true) =>
+export const downloadExcel = (endpoint, _responseKey, onSuccess = null, isLoading = true) =>
     async (dispatch) => {
         if (isLoading) dispatch(setLoading(true));
 
+        const showError = (text) => dispatch(addToast({ text, type: toastType.ERROR }));
         try {
-            const response = await apiConfig.get(endpoint);
-            const url = response.data.data[responseKey];
-            window.open(url, '_blank');
-            if (onSuccess) onSuccess();
-        } catch (error) {
-            const message = error?.response?.data?.message || 'Something went wrong';
-            dispatch(addToast({ text: message, type: toastType.ERROR }));
+            const done = await downloadProtectedFile(endpoint, 'reporte.xlsx', { onError: showError });
+            if (done && onSuccess) onSuccess();
         } finally {
             if (isLoading) dispatch(setLoading(false));
         }
@@ -55,7 +51,7 @@ export const downloadExcel = (endpoint, responseKey, onSuccess = null, isLoading
  * Generic PDF report downloader.
  *
  * @param {string} endpoint  - Full API path including the record ID.
- * @param {string} responseKey - Key inside response.data.data that holds the PDF URL.
+ * @param {string} _responseKey - Ya no se usa: el servidor entrega el PDF directo.
  * @param {boolean} [isLoading=true] - Whether to show/hide global loading spinner.
  *
  * Usage examples:
@@ -75,17 +71,14 @@ export const downloadExcel = (endpoint, responseKey, onSuccess = null, isLoading
  *   // Devolución de compra
  *   dispatch(downloadPdf(`purchase-return-pdf-download/${purchaseReturnId}`, 'purchase_return_pdf_url'));
  */
-export const downloadPdf = (endpoint, responseKey, isLoading = true) =>
+export const downloadPdf = (endpoint, _responseKey, isLoading = true) =>
     async (dispatch) => {
         if (isLoading) dispatch(setLoading(true));
 
         try {
-            const response = await apiConfig.get(endpoint);
-            const url = response.data.data[responseKey];
-            window.open(url, '_blank');
-        } catch (error) {
-            const message = error?.response?.data?.message || 'Something went wrong';
-            dispatch(addToast({ text: message, type: toastType.ERROR }));
+            await openProtectedPdf(endpoint, {
+                onError: (text) => dispatch(addToast({ text, type: toastType.ERROR })),
+            });
         } finally {
             if (isLoading) dispatch(setLoading(false));
         }

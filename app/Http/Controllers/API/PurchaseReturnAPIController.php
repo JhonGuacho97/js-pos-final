@@ -12,13 +12,14 @@ use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Repositories\PurchaseReturnRepository;
+use App\Support\DirectDownload;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class PurchaseReturnAPIController extends AppBaseController
@@ -148,29 +149,21 @@ class PurchaseReturnAPIController extends AppBaseController
      * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist
      * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig
      */
-    public function pdfDownload(PurchaseReturn $purchaseReturn): JsonResponse
+    public function pdfDownload(PurchaseReturn $purchaseReturn): Response
     {
+        $this->authorizeWarehouseAccess($purchaseReturn->warehouse_id);
         $purchaseReturn = $purchaseReturn->load(
             'purchaseReturnItems.product',
             'purchaseReturnItems.productPresentation.variationType',
             'supplier'
         );
 
-        $data = [];
-        if (Storage::exists('pdf/purchase_return-'.$purchaseReturn->reference_code.'.pdf')) {
-            Storage::delete('pdf/purchase_return-'.$purchaseReturn->reference_code.'.pdf');
-        }
-
         $pdf = PDF::loadView('pdf.purchase-return-pdf', compact('purchaseReturn'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
 
-        Storage::disk(config('app.media_disc'))->put('pdf/purchase_return-'.$purchaseReturn->reference_code.'.pdf',
-            $pdf->output());
-        $data['purchase_return_pdf_url'] = Storage::url('pdf/purchase_return-'.$purchaseReturn->reference_code.'.pdf');
-
-        return $this->sendResponse($data, 'purchase return pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Devolucion-de-compra-'.$purchaseReturn->reference_code.'.pdf');
     }
 
     public function getPurchaseReturnProductReport(Request $request): PurchaseReturnCollection

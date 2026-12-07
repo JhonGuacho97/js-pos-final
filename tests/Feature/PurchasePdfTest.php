@@ -65,22 +65,22 @@ class PurchasePdfTest extends TestCase
         $this->assertSame('Recibida', $data['status']['label']);
     }
 
-    public function test_el_pdf_queda_en_un_enlace_que_no_se_puede_adivinar(): void
+    public function test_el_pdf_llega_directo_sin_quedar_guardado(): void
     {
         [$store, $warehouse, $user] = $this->context();
         $purchase = $this->purchase($store, $warehouse, Purchase::RECEIVED);
         Sanctum::actingAs($user, ['*']);
+        $before = Storage::allFiles('pdf');
 
-        $url = $this->withHeaders(['X-Store-Id' => (string) $store->id])
-            ->getJson("/api/purchase-pdf-download/{$purchase->id}")
+        $response = $this->withHeaders(['X-Store-Id' => (string) $store->id])
+            ->get("/api/purchase-pdf-download/{$purchase->id}")
             ->assertOk()
-            ->json('data.purchase_pdf_url');
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Cache-Control', 'no-store, private');
 
-        $this->assertMatchesRegularExpression('#/pdf/compras/[A-Za-z0-9]{40}/Compra-'.preg_quote($purchase->reference_code, '#').'\.pdf$#', $url);
-        $path = 'pdf/compras/'.Str::after($url, '/pdf/compras/');
-        $this->assertTrue(Storage::exists($path));
-        $this->assertStringStartsWith('%PDF', Storage::get($path));
-        Storage::deleteDirectory(dirname($path));
+        $this->assertSame('inline; filename=Compra-'.$purchase->reference_code.'.pdf', $response->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertSame($before, Storage::allFiles('pdf'));
     }
 
     private function context(): array

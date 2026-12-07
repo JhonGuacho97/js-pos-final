@@ -102,7 +102,7 @@ class ProfitLossReportExcelTest extends TestCase
         $this->assertSame(DataType::TYPE_STRING, $cell->getDataType());
     }
 
-    public function test_la_descarga_genera_el_xlsx_en_una_carpeta_al_azar(): void
+    public function test_el_excel_llega_directo_sin_quedar_guardado(): void
     {
         $suffix = Str::lower(Str::random(10));
         $store = Store::create(['name' => "PyG {$suffix}", 'slug' => "pyg-{$suffix}", 'is_active' => true]);
@@ -127,15 +127,18 @@ class ProfitLossReportExcelTest extends TestCase
         $user->givePermissionTo(Permission::firstOrCreate(['name' => 'manage_reports', 'guard_name' => 'web']));
         Sanctum::actingAs($user, ['*']);
 
-        $url = $this->withHeader('X-Store-Id', $store->id)
+        $before = Storage::allFiles('excel');
+        $response = $this->withHeader('X-Store-Id', $store->id)
             ->getJson('/api/profit-loss-report-excel?start_date=2026-12-01&end_date=2026-12-06')
             ->assertOk()
-            ->json('data.profit_loss_excel_url');
+            ->assertHeader('Cache-Control', 'no-store, private');
 
-        $this->assertMatchesRegularExpression('#/excel/perdidas-ganancias/[A-Za-z0-9]{40}/perdidas-ganancias-[0-9-]+\.xlsx$#', $url);
-        $path = 'excel/perdidas-ganancias/'.Str::after($url, '/excel/perdidas-ganancias/');
-        $this->assertTrue(Storage::exists($path));
-        Storage::deleteDirectory(dirname($path));
+        // Llega el Excel en la respuesta, con su nombre, y no queda guardado en el servidor.
+        $this->assertStringContainsString('attachment; filename=perdidas-ganancias-', $response->headers->get('Content-Disposition'));
+        $file = $response->baseResponse->getFile()->getPathname();
+        $this->assertStringStartsWith('PK', file_get_contents($file));
+        @unlink($file);
+        $this->assertSame($before, Storage::allFiles('excel'));
     }
 
     private function excel(?array $report = null): ProfitLossReportExport

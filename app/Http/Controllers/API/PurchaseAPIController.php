@@ -14,14 +14,14 @@ use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Repositories\PurchaseRepository;
 use App\Services\PurchasePdfService;
-use App\Support\TemporaryDownloads;
+use App\Support\DirectDownload;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
@@ -163,8 +163,8 @@ class PurchaseAPIController extends AppBaseController
         return new PurchaseResource($this->purchaseRepository->receive($purchase));
     }
 
-    /** PDF de la compra (estilo RIDE) en un enlace temporal. */
-    public function pdfDownload(Purchase $purchase): JsonResponse
+    /** PDF de la compra (estilo RIDE), directo en la respuesta. */
+    public function pdfDownload(Purchase $purchase): Response
     {
         $this->authorizeWarehouseAccess($purchase->warehouse_id);
         $user = Auth::user();
@@ -173,11 +173,7 @@ class PurchaseAPIController extends AppBaseController
             trim(($user?->first_name ?? '').' '.($user?->last_name ?? ''))
         );
 
-        // Carpeta al azar que se borra sola: el PDF tiene costos y
-        // proveedores, así que su dirección no se puede adivinar.
-        $path = TemporaryDownloads::put('pdf/compras', 'Compra-'.$purchase->reference_code.'.pdf', $pdf);
-
-        return $this->sendResponse(['purchase_pdf_url' => Storage::url($path)], 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf, 'Compra-'.$purchase->reference_code.'.pdf');
     }
 
     public function purchaseInfo(Purchase $purchase): JsonResponse

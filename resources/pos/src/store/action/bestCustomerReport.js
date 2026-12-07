@@ -1,4 +1,5 @@
 import { setLoading } from "./loadingAction";
+import { downloadPdf } from "./downloadReportAction";
 import { apiBaseURL, bestCustomerActionType, toastType } from "../../constants";
 import apiConfig from "../../config/apiConfig";
 import { setTotalRecord } from "./totalRecordAction";
@@ -53,27 +54,6 @@ export const bestCustomerReportAction =
 
 export const bestCustomerPdfAction =
     (isLoading = true) =>
-    async (dispatch) => {
-        if (isLoading) {
-            dispatch(setLoading(true));
-        }
-        apiConfig
-            .get(apiBaseURL.BEST_CUSTOMERS_REPORT_PDF)
-            .then((response) => {
-                window.open(
-                    response.data.data.best_customers_pdf_url,
-                    "_blank"
-                );
-                if (isLoading) {
-                    dispatch(setLoading(false));
-                }
-            })
-            .catch(({ response }) => {
-                dispatch(
-                    addToast({
-                        text: response.data.message,
-                        type: toastType.ERROR,
-                    })
-                );
-            });
-    };
+    (dispatch) =>
+        dispatch(downloadPdf(apiBaseURL.BEST_CUSTOMERS_REPORT_PDF, null, isLoading));
+

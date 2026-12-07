@@ -122,7 +122,7 @@ class PurchaseReportExcelTest extends TestCase
         $this->assertSame(0.0, (float) $sheet->getCell('C6')->getValue());
     }
 
-    public function test_la_descarga_usa_una_carpeta_al_azar(): void
+    public function test_el_excel_llega_directo_sin_quedar_guardado(): void
     {
         [$store, $warehouse] = $this->tienda();
         $this->compra($warehouse, $this->proveedor($store, 'Don Cedeño'), $this->producto($store, $warehouse), '2026-12-01', Purchase::RECEIVED, 1, 5, 0);
@@ -139,15 +139,18 @@ class PurchaseReportExcelTest extends TestCase
         $user->givePermissionTo(Permission::firstOrCreate(['name' => 'manage_reports', 'guard_name' => 'web']));
         Sanctum::actingAs($user, ['*']);
 
-        $url = $this->withHeader('X-Store-Id', $store->id)
+        $before = Storage::allFiles('excel');
+        $response = $this->withHeader('X-Store-Id', $store->id)
             ->getJson('/api/total-purchase-report-excel?start_date=2026-12-01&end_date=2026-12-06')
             ->assertOk()
-            ->json('data.total_purchase_excel_url');
+            ->assertHeader('Cache-Control', 'no-store, private');
 
-        $this->assertMatchesRegularExpression('#/excel/compras/[A-Za-z0-9]{40}/informe-compras-[0-9-]+\.xlsx$#', $url);
-        $path = 'excel/compras/'.Str::after($url, '/excel/compras/');
-        $this->assertTrue(Storage::exists($path));
-        Storage::deleteDirectory(dirname($path));
+        // Llega el Excel en la respuesta, con su nombre, y no queda guardado en el servidor.
+        $this->assertStringContainsString('attachment; filename=informe-compras-', $response->headers->get('Content-Disposition'));
+        $file = $response->baseResponse->getFile()->getPathname();
+        $this->assertStringStartsWith('PK', file_get_contents($file));
+        @unlink($file);
+        $this->assertSame($before, Storage::allFiles('excel'));
     }
 
     private function excel(Store $store, array $filters = []): PurchaseReportExport

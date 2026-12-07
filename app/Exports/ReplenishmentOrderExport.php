@@ -8,6 +8,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Pedido sugerido: una hoja por proveedor con lo que hay que pedir (la
@@ -29,9 +30,10 @@ class ReplenishmentOrderExport
     ) {
     }
 
-    public function store(): string
+    /** El Excel listo para descargar. */
+    public function download(): BinaryFileResponse
     {
-        return $this->storeTemporary('excel/pedido-sugerido', 'pedido-sugerido');
+        return $this->downloadAs('pedido-sugerido');
     }
 
     public function build(): Spreadsheet

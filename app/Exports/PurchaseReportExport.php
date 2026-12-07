@@ -13,6 +13,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Excel del Informe de compras: hoja "Compras" (resumen, detalle y total),
@@ -59,10 +60,10 @@ class PurchaseReportExport
         $this->search = trim((string) ($filters['search'] ?? ''));
     }
 
-    /** Guarda el archivo y devuelve su ruta en el disco. */
-    public function store(): string
+    /** El Excel listo para descargar. */
+    public function download(): BinaryFileResponse
     {
-        return $this->storeTemporary('excel/compras', 'informe-compras');
+        return $this->downloadAs('informe-compras');
     }
 
     public function build(): Spreadsheet

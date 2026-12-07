@@ -14,13 +14,14 @@ use App\Models\SaleReturn;
 use App\Models\Setting;
 use App\Models\Warehouse;
 use App\Repositories\SaleReturnRepository;
+use App\Support\DirectDownload;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class SaleReturnAPIController extends AppBaseController
@@ -205,26 +206,20 @@ class SaleReturnAPIController extends AppBaseController
      * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist
      * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig
      */
-    public function pdfDownload(SaleReturn $saleReturn): JsonResponse
+    public function pdfDownload(SaleReturn $saleReturn): Response
     {
+        $this->authorizeWarehouseAccess($saleReturn->warehouse_id);
         $saleReturn = $saleReturn->load(
             'customer',
             'saleReturnItems.product',
             'saleReturnItems.productPresentation.variationType'
         );
-        $data = [];
-        if (Storage::exists('pdf/sale_return-'.$saleReturn->reference_code.'.pdf')) {
-            Storage::delete('pdf/sale_return-'.$saleReturn->reference_code.'.pdf');
-        }
         $pdf = PDF::loadView('pdf.sale-return-pdf', compact('saleReturn'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/sale_return-'.$saleReturn->reference_code.'.pdf',
-            $pdf->output());
-        $data['sale_return_pdf_url'] = Storage::url('pdf/sale_return-'.$saleReturn->reference_code.'.pdf');
 
-        return $this->sendResponse($data, 'Sale return pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Devolucion-de-venta-'.$saleReturn->reference_code.'.pdf');
     }
 
     public function getSaleReturnProductReport(Request $request): SaleReturnCollection

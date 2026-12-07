@@ -15,6 +15,7 @@ use App\Models\PurchaseItem;
 use App\Models\SaleItem;
 use App\Models\VariationProduct;
 use App\Repositories\ProductRepository;
+use App\Support\DirectDownload;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class ProductAPIController extends AppBaseController
@@ -199,16 +201,9 @@ class ProductAPIController extends AppBaseController
         return $this->sendSuccess('Products imported successfully');
     }
 
-    public function getProductExportExcel(Request $request): JsonResponse
+    public function getProductExportExcel(Request $request): BinaryFileResponse
     {
-        if (Storage::exists('excel/product-excel-export.xlsx')) {
-            Storage::delete('excel/product-excel-export.xlsx');
-        }
-        Excel::store(new ProductExcelExport, 'excel/product-excel-export.xlsx');
-
-        $data['product_excel_url'] = Storage::url('excel/product-excel-export.xlsx');
-
-        return $this->sendResponse($data, 'Product retrieved successfully');
+        return DirectDownload::excel(new ProductExcelExport, 'Productos.xlsx');
     }
 
     public function getAllProducts()

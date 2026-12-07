@@ -16,13 +16,14 @@ use App\Models\SaleItem;
 use App\Models\SalesPayment;
 use App\Repositories\CustomerRepository;
 use App\Services\AccountsReceivableService;
+use App\Support\DirectDownload;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Prettus\Validator\Exceptions\ValidatorException;
@@ -172,7 +173,7 @@ class CustomerAPIController extends AppBaseController
         return $this->sendSuccess('Customer deleted successfully');
     }
 
-    public function bestCustomersPdfDownload(): JsonResponse
+    public function bestCustomersPdfDownload(): Response
     {
         $month = Carbon::now('America/Guayaquil')->month;
         $topCustomers = Customer::leftJoin('sales', 'customers.id', '=', 'sales.customer_id')
@@ -185,24 +186,17 @@ class CustomerAPIController extends AppBaseController
             ->withCount('sales')
             ->get();
 
-        $data = [];
-
-        if (Storage::exists('pdf/best-customers.pdf')) {
-            Storage::delete('pdf/best-customers.pdf');
-        }
-
         $pdf = PDF::loadView('pdf.best-customers-pdf', compact('topCustomers'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/best-customers.pdf', $pdf->output());
-        $data['best_customers_pdf_url'] = Storage::url('pdf/best-customers.pdf');
 
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Mejores-clientes.pdf');
     }
 
-    public function pdfDownload(Customer $customer): JsonResponse
+    public function pdfDownload(Customer $customer): Response
     {
+        $this->authorizeStoreOwnership($customer);
         $customer = $customer->load('sales.payments');
 
         $salesData = [];
@@ -219,40 +213,25 @@ class CustomerAPIController extends AppBaseController
 
         $salesData['totalSalesDue'] = $salesData['totalAmount'] - $salesData['totalPaid'];
 
-        $data = [];
-
-        if (Storage::exists('pdf/customers-report-'.$customer->id.'.pdf')) {
-            Storage::delete('pdf/customers-report-'.$customer->id.'.pdf');
-        }
-
         $pdf = PDF::loadView('pdf.customers-report-pdf', compact('customer', 'salesData'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/customers-report-'.$customer->id.'.pdf', $pdf->output());
-        $data['customers_report_pdf_url'] = Storage::url('pdf/customers-report-'.$customer->id.'.pdf');
 
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Cliente-'.$customer->name.'.pdf');
     }
 
-    public function customerSalesPdfDownload(Customer $customer): JsonResponse
+    public function customerSalesPdfDownload(Customer $customer): Response
     {
+        $this->authorizeStoreOwnership($customer);
         $customer = $customer->load('sales.payments');
-
-        $data = [];
-
-        if (Storage::exists('pdf/customer-sales-'.$customer->id.'.pdf')) {
-            Storage::delete('pdf/customer-sales-'.$customer->id.'.pdf');
-        }
 
         $pdf = PDF::loadView('pdf.customer-sales-pdf', compact('customer'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/customer-sales-'.$customer->id.'.pdf', $pdf->output());
-        $data['customers_sales_pdf_url'] = Storage::url('pdf/customer-sales-'.$customer->id.'.pdf');
 
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Ventas-'.$customer->name.'.pdf');
     }
 
     private const FORMA_PAGO_LABELS = [
@@ -380,51 +359,39 @@ class CustomerAPIController extends AppBaseController
         return response()->json(['success' => true, 'data' => $items]);
     }
 
-    public function customerQuotationsPdfDownload(Customer $customer): JsonResponse
+    public function customerQuotationsPdfDownload(Customer $customer): Response
     {
+        $this->authorizeStoreOwnership($customer);
         $customer = $customer->load('quotations');
-
-        $data = [];
-
-        if (Storage::exists('pdf/customer-quotations-'.$customer->id.'.pdf')) {
-            Storage::delete('pdf/customer-quotations-'.$customer->id.'.pdf');
-        }
 
         $pdf = PDF::loadView('pdf.customer-quotations-pdf', compact('customer'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/customer-quotations-'.$customer->id.'.pdf', $pdf->output());
-        $data['customers_quotations_pdf_url'] = Storage::url('pdf/customer-quotations-'.$customer->id.'.pdf');
 
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Cotizaciones-'.$customer->name.'.pdf');
     }
 
-    public function customerReturnsPdfDownload(Customer $customer): JsonResponse
+    public function customerReturnsPdfDownload(Customer $customer): Response
     {
+        $this->authorizeStoreOwnership($customer);
         $customer = $customer->load('salesReturns');
-
-        $data = [];
-
-        if (Storage::exists('pdf/customer-returns-'.$customer->id.'.pdf')) {
-            Storage::delete('pdf/customer-returns-'.$customer->id.'.pdf');
-        }
 
         $pdf = PDF::loadView('pdf.customer-returns-pdf', compact('customer'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/customer-returns-'.$customer->id.'.pdf', $pdf->output());
-        $data['customers_returns_pdf_url'] = Storage::url('pdf/customer-returns-'.$customer->id.'.pdf');
 
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Devoluciones-'.$customer->name.'.pdf');
     }
 
-    public function customerPaymentsPdfDownload($id): JsonResponse
+    public function customerPaymentsPdfDownload($id): Response
     {
+        $customer = Customer::findOrFail($id);
+        $this->authorizeStoreOwnership($customer);
         $saleIds = [];
 
-        $sales = Sale::whereCustomerId($id)->get();
+        $sales = Sale::whereCustomerId($customer->id)->get();
 
         foreach ($sales as $sale) {
             $saleIds[] = $sale->id;
@@ -432,20 +399,12 @@ class CustomerAPIController extends AppBaseController
 
         $payments = SalesPayment::whereIn('sale_id', $saleIds)->with('sale')->get();
 
-        $data = [];
-
-        if (Storage::exists('pdf/customer-payments-'.$id.'.pdf')) {
-            Storage::delete('pdf/customer-payments-'.$id.'.pdf');
-        }
-
         $pdf = PDF::loadView('pdf.customer-payments-pdf', compact('payments'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/customer-payments-'.$id.'.pdf', $pdf->output());
-        $data['customers_payments_pdf_url'] = Storage::url('pdf/customer-payments-'.$id.'.pdf');
 
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Pagos-'.$customer->name.'.pdf');
     }
 
     public function importCustomers(Request $request)

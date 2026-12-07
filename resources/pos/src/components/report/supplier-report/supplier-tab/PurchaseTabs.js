@@ -9,9 +9,7 @@ import { stockDetailsPurchaseAction } from "../../../../store/action/stockDetils
 import { fetchFrontSetting } from "../../../../store/action/frontSettingAction";
 import { downloadExcel } from "../../../../store/action/downloadReportAction";
 import { fetchSupplierPurchaseReport } from "../../../../store/action/supplierPurchaseReportAction";
-import apiConfig from "../../../../config/apiConfig";
-import { apiBaseURL, toastType } from "../../../../constants";
-import { addToast } from "../../../../store/action/toastAction";
+import { apiBaseURL } from "../../../../constants";
 
 const PurchaseTab = (props) => {
     const {
@@ -136,22 +134,9 @@ const PurchaseTab = (props) => {
     };
 
     const onExcelClick = () => {
-        apiConfig
-            .get(
-                apiBaseURL.SUPPLIER_PURCHASE_REPORT_EXCEL + "?supplier_id=" + id
-            )
-            .then((response) => {
-                window.open(response.data.data.purchase_excel_url, "_blank");
-            })
-            .catch(({ response }) => {
-                dispatch(
-                    addToast({
-                        text: response.data.message,
-                        type: toastType.ERROR,
-                    })
-                );
-            });
+        dispatch(downloadExcel(apiBaseURL.SUPPLIER_PURCHASE_REPORT_EXCEL + "?supplier_id=" + id, null, null, false));
     };
+
 
     return (
         <ReactDataTable

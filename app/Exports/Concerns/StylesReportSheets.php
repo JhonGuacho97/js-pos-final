@@ -2,8 +2,7 @@
 
 namespace App\Exports\Concerns;
 
-use Illuminate\Support\Facades\Storage;
-use App\Support\TemporaryDownloads;
+use App\Support\DirectDownload;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -12,6 +11,7 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Estilo común de los Excel del POS: encabezado con el negocio y los
@@ -128,16 +128,9 @@ trait StylesReportSheets
         (new Xlsx($this->build()))->save($absolutePath);
     }
 
-    /**
-     * Guarda el archivo para descargarlo en el momento y devuelve su ruta en
-     * el disco. La carpeta al azar evita que alguien adivine la dirección, y
-     * las de hace más de media hora se borran.
-     */
-    protected function storeTemporary(string $folder, string $prefix): string
+    /** Entrega el archivo en la respuesta, sin dejarlo guardado. */
+    protected function downloadAs(string $prefix): BinaryFileResponse
     {
-        $path = TemporaryDownloads::path($folder, $prefix.'-'.now('America/Guayaquil')->format('Y-m-d-His').'.xlsx');
-        $this->writeTo(Storage::path($path));
-
-        return $path;
+        return DirectDownload::spreadsheet($this->build(), $prefix.'-'.now('America/Guayaquil')->format('Y-m-d-His').'.xlsx');
     }
 }

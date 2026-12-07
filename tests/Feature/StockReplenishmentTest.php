@@ -148,14 +148,18 @@ class StockReplenishmentTest extends TestCase
         $this->assertSame('=G6*H6', $sheet->getCell('I6')->getValue());
 
         Sanctum::actingAs($user, ['*']);
-        $url = $this->withHeaders($headers)
+        $before = Storage::allFiles('excel');
+        $response = $this->withHeaders($headers)
             ->getJson("/api/stock-replenishment-excel?warehouse_id={$warehouse->id}")
             ->assertOk()
-            ->json('data.replenishment_excel_url');
-        $this->assertMatchesRegularExpression('#/excel/pedido-sugerido/[A-Za-z0-9]{40}/pedido-sugerido-[0-9-]+\.xlsx$#', $url);
-        $path = 'excel/pedido-sugerido/'.Str::after($url, '/excel/pedido-sugerido/');
-        $this->assertTrue(Storage::exists($path));
-        Storage::deleteDirectory(dirname($path));
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        // Llega el Excel en la respuesta, con su nombre, y no queda guardado en el servidor.
+        $this->assertStringContainsString('attachment; filename=pedido-sugerido-', $response->headers->get('Content-Disposition'));
+        $file = $response->baseResponse->getFile()->getPathname();
+        $this->assertStringStartsWith('PK', file_get_contents($file));
+        @unlink($file);
+        $this->assertSame($before, Storage::allFiles('excel'));
     }
 
     public function test_lo_que_ya_esta_en_camino_no_se_vuelve_a_pedir(): void

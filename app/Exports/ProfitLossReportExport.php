@@ -10,6 +10,7 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Excel de Pérdidas y ganancias. Recibe el mismo arreglo que muestra la
@@ -29,9 +30,10 @@ class ProfitLossReportExport
     ) {
     }
 
-    public function store(): string
+    /** El Excel listo para descargar. */
+    public function download(): BinaryFileResponse
     {
-        return $this->storeTemporary('excel/perdidas-ganancias', 'perdidas-ganancias');
+        return $this->downloadAs('perdidas-ganancias');
     }
 
     public function build(): Spreadsheet

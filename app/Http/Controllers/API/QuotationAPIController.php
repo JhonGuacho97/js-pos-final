@@ -12,11 +12,12 @@ use App\Models\Quotation;
 use App\Models\Setting;
 use App\Models\Warehouse;
 use App\Repositories\QuotationRepository;
+use App\Support\DirectDownload;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Response;
 
 class QuotationAPIController extends AppBaseController
 {
@@ -129,21 +130,15 @@ class QuotationAPIController extends AppBaseController
         return $this->sendSuccess('Quotation Deleted successfully');
     }
 
-    public function pdfDownload(Quotation $quotation): JsonResponse
+    public function pdfDownload(Quotation $quotation): Response
     {
+        $this->authorizeWarehouseAccess($quotation->warehouse_id);
         $quotation = $quotation->load('customer', 'quotationItems.product');
-        $data = [];
-        if (Storage::exists('pdf/Quotation-'.$quotation->reference_code.'.pdf')) {
-            Storage::delete('pdf/Quotation-'.$quotation->reference_code.'.pdf');
-        }
         $pdf = PDF::loadView('pdf.quotation-pdf', compact('quotation'))->setOptions([
             'tempDir' => public_path(),
             'chroot' => public_path(),
         ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/Quotation-'.$quotation->reference_code.'.pdf',
-            $pdf->output());
-        $data['quotation_pdf_url'] = Storage::url('pdf/Quotation-'.$quotation->reference_code.'.pdf');
 
-        return $this->sendResponse($data, 'Quotation pdf retrieved Successfully');
+        return DirectDownload::pdf($pdf->output(), 'Cotizacion-'.$quotation->reference_code.'.pdf');
     }
 }

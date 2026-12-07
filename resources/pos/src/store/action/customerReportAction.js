@@ -4,6 +4,7 @@ import requestParam from "../../shared/requestParam";
 import { addToast } from "./toastAction";
 import { setTotalRecord } from "./totalRecordAction";
 import { setLoading } from "./loadingAction";
+import { downloadPdf } from "./downloadReportAction";
 
 export const fetchCustomersReport =
     (filter = {}, isLoading = true) =>
@@ -92,85 +93,17 @@ export const fetchCustomerSalePayment =
 
 export const customerPdfAction =
     (customerId, isLoading = true) =>
-    async (dispatch) => {
-        if (isLoading) {
-            dispatch(setLoading(true));
-        }
-        apiConfig
-            .get(apiBaseURL.CUSTOMER_REPORT_PDF + "/" + customerId)
-            .then((response) => {
-                window.open(
-                    response.data.data.customers_report_pdf_url,
-                    "_blank"
-                );
-                if (isLoading) {
-                    dispatch(setLoading(false));
-                }
-            })
-            .catch(({ response }) => {
-                dispatch(
-                    addToast({
-                        text: response.data.message,
-                        type: toastType.ERROR,
-                    })
-                );
-            });
-    };
+    (dispatch) =>
+        dispatch(downloadPdf(apiBaseURL.CUSTOMER_REPORT_PDF + "/" + customerId, null, isLoading));
 
-export const customerSaleReportPDF = (id) => async (dispatch) => {
-    apiConfig
-        .get(apiBaseURL.CUSTOMER_SALES_REPORT_PDF + "/" + id)
-        .then((response) => {
-            window.open(response.data.data.customers_sales_pdf_url, "_blank");
-        })
-        .catch(({ response }) => {
-            dispatch(
-                addToast({ text: response.data.message, type: toastType.ERROR })
-            );
-        });
-};
+export const customerSaleReportPDF = (id) => (dispatch) =>
+    dispatch(downloadPdf(apiBaseURL.CUSTOMER_SALES_REPORT_PDF + "/" + id, null, false));
 
-export const customerSaleReturnReportPDF = (id) => async (dispatch) => {
-    apiConfig
-        .get(apiBaseURL.CUSTOMER_SALES_RETURNS_REPORT_PDF + "/" + id)
-        .then((response) => {
-            window.open(response.data.data.customers_returns_pdf_url, "_blank");
-        })
-        .catch(({ response }) => {
-            dispatch(
-                addToast({ text: response.data.message, type: toastType.ERROR })
-            );
-        });
-};
+export const customerSaleReturnReportPDF = (id) => (dispatch) =>
+    dispatch(downloadPdf(apiBaseURL.CUSTOMER_SALES_RETURNS_REPORT_PDF + "/" + id, null, false));
 
-export const customerQutationReportPDF = (id) => async (dispatch) => {
-    apiConfig
-        .get(apiBaseURL.CUSTOMER_QUOTATIONS_REPORT_PDF + "/" + id)
-        .then((response) => {
-            window.open(
-                response.data.data.customers_quotations_pdf_url,
-                "_blank"
-            );
-        })
-        .catch(({ response }) => {
-            dispatch(
-                addToast({ text: response.data.message, type: toastType.ERROR })
-            );
-        });
-};
+export const customerQutationReportPDF = (id) => (dispatch) =>
+    dispatch(downloadPdf(apiBaseURL.CUSTOMER_QUOTATIONS_REPORT_PDF + "/" + id, null, false));
 
-export const customerSalePaymentReportPDF = (id) => async (dispatch) => {
-    apiConfig
-        .get(apiBaseURL.CUSTOMER_PAYMENT_REPORT_PDF + "/" + id)
-        .then((response) => {
-            window.open(
-                response.data.data.customers_payments_pdf_url,
-                "_blank"
-            );
-        })
-        .catch(({ response }) => {
-            dispatch(
-                addToast({ text: response.data.message, type: toastType.ERROR })
-            );
-        });
-};
+export const customerSalePaymentReportPDF = (id) => (dispatch) =>
+    dispatch(downloadPdf(apiBaseURL.CUSTOMER_PAYMENT_REPORT_PDF + "/" + id, null, false));
