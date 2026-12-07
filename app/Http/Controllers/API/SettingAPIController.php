@@ -79,9 +79,8 @@ class SettingAPIController extends AppBaseController
         }
 
         $settings['logo'] = getLogoUrl();
-        $settings['warehouse_name'] = Warehouse::active()->whereId($settings['default_warehouse'] ?? null)->value('name') ?? '';
-        $settings['customer_name'] = Customer::whereId($settings['default_customer'])->first()->name ?? '';
-        $settings['currency_symbol'] = Currency::whereId($settings['currency'])->first()->symbol ?? '';
+        $settings = $this->resolveStoreDefaults($settings);
+        $settings['currency_symbol'] = Currency::whereId($settings['currency'] ?? null)->first()->symbol ?? '';
         $settings['countries'] = Country::all();
 
         return $this->sendResponse(new SettingResource(['type' => 'settings', 'attributes' => $settings]),
@@ -112,12 +111,32 @@ class SettingAPIController extends AppBaseController
         ];
         $settings = $this->scopedSettingsQuery()->whereIn('key', $keyName)->get()->pluck('value', 'key')->toArray();
         $settings['logo'] = getLogoUrl();
-        $settings['warehouse_name'] = Warehouse::active()->whereId($settings['default_warehouse'] ?? null)->value('name') ?? '';
-        $settings['customer_name'] = Customer::whereId($settings['default_customer'])->first()->name ?? '';
-        $settings['currency_symbol'] = Currency::whereId($settings['currency'])->first()->symbol ?? '';
+        $settings = $this->resolveStoreDefaults($settings);
+        $settings['currency_symbol'] = Currency::whereId($settings['currency'] ?? null)->first()->symbol ?? '';
 
         return $this->sendResponse(new SettingResource(['type' => 'settings', 'value' => $settings]),
             'Setting value retrieved successfully.');
+    }
+
+    /**
+     * Bodega y cliente por defecto siempre de la tienda activa: si los
+     * guardados son de otra tienda (o ya no existen), se usa la primera
+     * bodega activa y el «Consumidor final» de esta tienda.
+     */
+    private function resolveStoreDefaults(array $settings): array
+    {
+        $warehouse = $this->defaultWarehouseForCurrentStore();
+        $storeId = $this->currentStoreId();
+        $customers = Customer::query()->when($storeId, fn ($query) => $query->where('store_id', $storeId));
+        $customer = (! empty($settings['default_customer']) ? (clone $customers)->whereKey($settings['default_customer'])->first() : null)
+            ?? (clone $customers)->where('es_consumidor_final', true)->orderBy('id')->first();
+
+        $settings['default_warehouse'] = $warehouse?->id;
+        $settings['warehouse_name'] = $warehouse?->name ?? '';
+        $settings['default_customer'] = $customer?->id;
+        $settings['customer_name'] = $customer?->name ?? '';
+
+        return $settings;
     }
 
     public function getStates($countryId): JsonResponse

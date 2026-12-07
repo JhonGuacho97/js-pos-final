@@ -151,6 +151,12 @@ class FileinfoAuthCompatibilityTest extends TestCase
         Schema::create('user_store', function (Blueprint $t) {
             $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('store_id'); $t->timestamps();
         });
+        Schema::create('warehouses', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('store_id')->nullable(); $t->string('name'); $t->timestamps();
+        });
+        Schema::create('user_warehouse', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('warehouse_id'); $t->timestamps();
+        });
         Schema::create('media', function (Blueprint $t) {
             $t->id(); $t->morphs('model'); $t->uuid('uuid')->nullable();
             foreach (['collection_name', 'name', 'file_name', 'disk', 'conversions_disk'] as $field) $t->string($field);

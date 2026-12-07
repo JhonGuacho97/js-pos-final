@@ -51,8 +51,7 @@ class POSRegisterAPIController extends AppBaseController
         // el frontend para el selector cuando no hay uno explícito:
         // almacén propio del usuario, si no el de la tienda activa.
         if (empty($input['warehouse_id'])) {
-            $input['warehouse_id'] = Auth::user()->default_warehouse_id
-                ?? getSettingValue('default_warehouse');
+            $input['warehouse_id'] = $this->defaultWarehouseForCurrentStore()?->id;
         }
 
         DB::transaction(function () use (&$input) {
@@ -161,7 +160,7 @@ class POSRegisterAPIController extends AppBaseController
 
     public function availableCashRegisters(Request $request)
     {
-        $warehouseId = (int) ($request->input('warehouse_id') ?: Auth::user()->default_warehouse_id ?: getSettingValue('default_warehouse'));
+        $warehouseId = (int) ($request->input('warehouse_id') ?: $this->defaultWarehouseForCurrentStore()?->id);
         $this->authorizeWarehouseAccess($warehouseId);
         $storeId = (int) $this->currentStoreId();
 

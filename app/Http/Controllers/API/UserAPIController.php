@@ -11,7 +11,9 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserCollection;
 use App\Http\Resources\UserResource;
 use App\Models\POSRegister;
+use App\Models\Role;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Repositories\UserRepository;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -47,6 +49,29 @@ class UserAPIController extends AppBaseController
         $user = $this->userRepository->storeUser($input);
 
         return new UserResource($user);
+    }
+
+    /**
+     * Para el formulario de usuarios: las tiendas donde quien edita puede
+     * dar acceso, cada una con sus bodegas activas, y qué roles son de
+     * administrador (esos ven todas las bodegas).
+     */
+    public function assignableStores(): JsonResponse
+    {
+        $stores = $this->userRepository->grantableStores()->map(fn ($store) => [
+            'id' => $store->id,
+            'name' => $store->name,
+            'is_active' => (bool) $store->is_active,
+            'warehouses' => Warehouse::query()->where('store_id', $store->id)->active()->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn ($warehouse) => ['id' => $warehouse->id, 'name' => $warehouse->name])
+                ->values(),
+        ])->values();
+
+        return $this->sendResponse([
+            'stores' => $stores,
+            'unrestricted_role_ids' => Role::unrestrictedRoleIds(),
+        ], 'Tiendas para asignar');
     }
 
     public function show($id): UserResource
@@ -146,7 +171,7 @@ class UserAPIController extends AppBaseController
         // tienda para elegir una. Ver AppBaseController::allPermissionNamesForUser().
         $userPermissions = $this->allPermissionNamesForUser($user);
 
-        $composerFile = file_get_contents('../composer.json');
+        $composerFile = file_get_contents(base_path('composer.json'));
         $composerData = json_decode($composerFile, true);
         $currentVersion = isset($composerData['version']) ? $composerData['version'] : '';
         $dateFormat = getSettingValue('date_format');
@@ -155,6 +180,8 @@ class UserAPIController extends AppBaseController
             ->whereNull('closed_at')
             ->exists();
 
+        $defaultWarehouse = $this->defaultWarehouseForCurrentStore();
+
         return $this->sendResponse([
             'permissions' => $userPermissions,
             'version' => $currentVersion,
@@ -162,15 +189,10 @@ class UserAPIController extends AppBaseController
             'is_version' => getSettingValue('show_version_on_footer'),
             'is_currency_right' => getSettingValue('is_currency_right'),
             'open_register' => $openRegister ? false : true,
-            // Admin siempre entra por el almacén global de Ajustes, con
-            // acceso a todos -- el almacén por defecto de usuario es solo
-            // para el resto de roles (vendedores, etc.).
-            'default_warehouse_id' => $user->isUnrestrictedAdmin()
-                ? null
-                : $user->default_warehouse_id,
-            'default_warehouse_name' => $user->isUnrestrictedAdmin()
-                ? null
-                : $user->defaultWarehouse?->name,
+            // Bodega de la tienda activa (la de Ajustes, o la asignada al
+            // usuario si está restringido a una), nunca una de otra tienda.
+            'default_warehouse_id' => $defaultWarehouse?->id,
+            'default_warehouse_name' => $defaultWarehouse?->name,
         ], 'Config retrieved successfully.');
     }
 }

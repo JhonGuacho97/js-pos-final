@@ -54,13 +54,38 @@ class AppBaseController extends Controller
             return null;
         }
 
-        if (! $user->default_warehouse_id) {
+        // Solo la bodega asignada en ESTA tienda: la de otra tienda no
+        // limita aquí (antes dejaba al vendedor sin bodega en la otra).
+        $warehouseId = $user->warehouseIdForStore($this->currentStoreId());
+        if (! $warehouseId) {
             return null;
         }
 
-        return Warehouse::whereKey($user->default_warehouse_id)->active()->exists()
-            ? (int) $user->default_warehouse_id
+        return Warehouse::whereKey($warehouseId)->active()->exists()
+            ? $warehouseId
             : -1;
+    }
+
+    /**
+     * Bodega con la que se trabaja en la tienda activa: la de Ajustes si es
+     * de esta tienda y está activa; si no, la primera activa de la tienda.
+     * Respeta la bodega a la que está restringido el usuario. Así una
+     * tienda con una bodega por defecto ajena no deja el POS sin abrir.
+     */
+    protected function defaultWarehouseForCurrentStore(): ?Warehouse
+    {
+        $query = Warehouse::query()->active();
+        if ($storeId = $this->currentStoreId()) {
+            $query->where('store_id', $storeId);
+        }
+        if (($restricted = $this->restrictedWarehouseId()) !== null) {
+            $query->whereKey($restricted);
+        }
+
+        $preferredId = getSettingValue('default_warehouse');
+
+        return ($preferredId ? (clone $query)->whereKey($preferredId)->first() : null)
+            ?? $query->orderBy('id')->first();
     }
 
     /**

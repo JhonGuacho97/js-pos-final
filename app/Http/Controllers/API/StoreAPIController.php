@@ -10,10 +10,12 @@ use App\Http\Resources\StoreResource;
 use App\Models\Role;
 use App\Models\Store;
 use App\Repositories\StoreRepository;
+use App\Services\StoreProvisioningService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * CRUD de tiendas -- pantalla "Stores" del admin (ver captura de
@@ -61,8 +63,16 @@ class StoreAPIController extends AppBaseController
     public function store(CreateStoreRequest $request): StoreResource
     {
         $input = $request->all();
-        $store = $this->storeRepository->storeStore($input);
-        $this->grantCreatorAccess($store);
+        $sourceStoreId = $this->currentStoreId();
+        // Todo o nada: una tienda sin bodega, cliente o ajustes propios
+        // terminaba usando los de otra tienda y el POS no abría.
+        $store = DB::transaction(function () use ($input, $sourceStoreId) {
+            $store = $this->storeRepository->storeStore($input);
+            app(StoreProvisioningService::class)->provisionFrom($store, $sourceStoreId);
+            $this->grantCreatorAccess($store);
+
+            return $store;
+        });
 
         return new StoreResource($store);
     }

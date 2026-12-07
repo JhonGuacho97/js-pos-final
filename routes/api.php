@@ -302,6 +302,7 @@ Route::middleware(['auth:sanctum', 'store.context'])->group(function () {
 
     //Users route
     Route::middleware('permission:manage_users')->group(function () {
+        Route::get('user-assignable-stores', [UserAPIController::class, 'assignableStores']);
         Route::resource('users', UserAPIController::class);
         Route::post('users/{user}', [UserAPIController::class, 'update']);
     });
