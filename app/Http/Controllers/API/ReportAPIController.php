@@ -8,6 +8,7 @@ use App\Exports\ProductPurchaseReturnReportExport;
 use App\Exports\ProductSaleReportExport;
 use App\Exports\ProductSaleReturnReportExport;
 use App\Exports\ProfitLossReportExport;
+use App\Exports\ReplenishmentOrderExport;
 use App\Exports\PurchaseReportExport;
 use App\Exports\PurchaseReturnWarehouseReportExport;
 use App\Exports\PurchasesWarehouseReportExport;
@@ -33,6 +34,7 @@ use App\Models\SalesPayment;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\ProfitLossReportService;
+use App\Services\StockReplenishmentService;
 use App\Repositories\CustomerRepository;
 use App\Repositories\ManageStockRepository;
 use App\Repositories\PurchaseRepository;
@@ -755,6 +757,34 @@ class ReportAPIController extends AppBaseController
         return $this->sendResponse([
             'profit_loss_excel_url' => Storage::url($path),
         ], 'Profit loss report excel generated successfully');
+    }
+
+    /** Excel del pedido sugerido (Existencias → Qué pedir), por proveedor. */
+    public function replenishmentExcel(Request $request): JsonResponse
+    {
+        $validated = $request->validate(ManageStockAPIController::replenishmentRules());
+        $warehouseId = (int) $validated['warehouse_id'];
+        $this->authorizeWarehouseAccess($warehouseId);
+        $user = Auth::user();
+
+        $analysis = app(StockReplenishmentService::class)->analyze(
+            $warehouseId,
+            $this->currentStoreId(),
+            (int) ($validated['days'] ?? 60),
+            (int) ($validated['cover'] ?? 30),
+            $validated
+        );
+
+        $path = (new ReplenishmentOrderExport(
+            $analysis,
+            (string) (getSettingValue('company_name') ?: 'EcuaPOS'),
+            trim(($user?->first_name ?? '').' '.($user?->last_name ?? '')),
+            (string) Warehouse::whereKey($warehouseId)->value('name'),
+        ))->store();
+
+        return $this->sendResponse([
+            'replenishment_excel_url' => Storage::url($path),
+        ], 'Replenishment excel generated successfully');
     }
 
     public function getCustomerReport(Request $request)

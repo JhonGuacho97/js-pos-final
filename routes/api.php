@@ -607,6 +607,10 @@ Route::middleware(['auth:sanctum', 'store.context'])->group(function () {
         ->middleware('permission:manage_reports')->name('report-stockReport');
     Route::get('stock-report-excel', [ReportAPIController::class, 'stockReportExcel'])
         ->middleware('permission:manage_reports')->name('report-stockReportExcel');
+    Route::get('stock-replenishment', [ManageStockAPIController::class, 'replenishment'])
+        ->middleware('permission:manage_reports');
+    Route::get('stock-replenishment-excel', [ReportAPIController::class, 'replenishmentExcel'])
+        ->middleware('permission:manage_reports');
     Route::get(
         'get-sale-product-report',
         [SaleAPIController::class, 'getSaleProductReport']
