@@ -185,10 +185,13 @@ class PurchaseAPIController extends AppBaseController
             'warehouse',
             'supplier',
         ]);
+        // Datos de la tienda actual para el ticket de compra (incluye los
+        // del SRI, como el ticket de ventas).
         $keyName = [
             'email', 'company_name', 'phone', 'address',
+            'sri_ruc', 'sri_razon_social', 'sri_nombre_comercial', 'sri_dir_matriz',
         ];
-        $purchase['company_info'] = Setting::whereIn('key', $keyName)->pluck('value', 'key')->toArray();
+        $purchase['company_info'] = collect($keyName)->mapWithKeys(fn ($key) => [$key => getSettingValue($key)])->all();
 
         return $this->sendResponse($purchase, 'Purchase information retrieved successfully');
     }
