@@ -13,11 +13,13 @@ use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Repositories\PurchaseRepository;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\PurchasePdfService;
+use App\Support\TemporaryDownloads;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -161,32 +163,21 @@ class PurchaseAPIController extends AppBaseController
         return new PurchaseResource($this->purchaseRepository->receive($purchase));
     }
 
-    /**
-     * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist
-     * @throws \Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig
-     */
+    /** PDF de la compra (estilo RIDE) en un enlace temporal. */
     public function pdfDownload(Purchase $purchase): JsonResponse
     {
         $this->authorizeWarehouseAccess($purchase->warehouse_id);
-        $purchase = $purchase->load(
-            'purchaseItems.product',
-            'purchaseItems.productPresentation.variationType',
-            'supplier'
+        $user = Auth::user();
+        $pdf = app(PurchasePdfService::class)->render(
+            $purchase,
+            trim(($user?->first_name ?? '').' '.($user?->last_name ?? ''))
         );
 
-        $data = [];
-        if (Storage::exists('pdf.purchase-pdf-'.$purchase->reference_code.'.pdf')) {
-            Storage::delete('pdf.purchase-pdf-'.$purchase->reference_code.'.pdf');
-        }
+        // Carpeta al azar que se borra sola: el PDF tiene costos y
+        // proveedores, así que su dirección no se puede adivinar.
+        $path = TemporaryDownloads::put('pdf/compras', 'Compra-'.$purchase->reference_code.'.pdf', $pdf);
 
-        $pdf = PDF::loadView('pdf.purchase-pdf', compact('purchase'))->setOption([
-            'tempDir' => public_path(),
-            'chroot' => public_path(),
-        ]);
-        Storage::disk(config('app.media_disc'))->put('pdf/Purchase-'.$purchase->reference_code.'.pdf', $pdf->output());
-        $data['purchase_pdf_url'] = Storage::url('pdf/Purchase-'.$purchase->reference_code.'.pdf');
-
-        return $this->sendResponse($data, 'pdf retrieved Successfully');
+        return $this->sendResponse(['purchase_pdf_url' => Storage::url($path)], 'pdf retrieved Successfully');
     }
 
     public function purchaseInfo(Purchase $purchase): JsonResponse

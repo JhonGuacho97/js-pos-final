@@ -3,7 +3,7 @@
 namespace App\Exports\Concerns;
 
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
+use App\Support\TemporaryDownloads;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -135,16 +135,7 @@ trait StylesReportSheets
      */
     protected function storeTemporary(string $folder, string $prefix): string
     {
-        $limit = now()->subMinutes(30)->getTimestamp();
-        foreach (Storage::directories($folder) as $directory) {
-            $newest = collect(Storage::files($directory))->map(fn ($file) => Storage::lastModified($file))->max() ?? 0;
-            if ($newest < $limit) {
-                Storage::deleteDirectory($directory);
-            }
-        }
-
-        $path = $folder.'/'.Str::random(40).'/'.$prefix.'-'.now('America/Guayaquil')->format('Y-m-d-His').'.xlsx';
-        Storage::makeDirectory(dirname($path));
+        $path = TemporaryDownloads::path($folder, $prefix.'-'.now('America/Guayaquil')->format('Y-m-d-His').'.xlsx');
         $this->writeTo(Storage::path($path));
 
         return $path;
