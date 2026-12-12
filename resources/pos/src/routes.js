@@ -431,7 +431,7 @@ export const route = [
     {
         path: "sales/edit/:id",
         ele: <EditSale />,
-        permission: Permissions.MANAGE_SALE,
+        permission: Permissions.SALE_EDIT_ACCESS,
     },
     {
         path: "sales/return/:id",
