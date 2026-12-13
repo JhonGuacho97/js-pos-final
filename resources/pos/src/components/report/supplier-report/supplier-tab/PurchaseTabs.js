@@ -70,6 +70,8 @@ const PurchaseTab = (props) => {
         },
         {
             name: getFormattedMessage("supplier.table.name.column.title"),
+            // Siempre es el mismo proveedor de la página.
+            omit: true,
             selector: (row) => row.supplier_name,
             sortField: "supplier_name",
             sortable: false,
@@ -133,9 +135,6 @@ const PurchaseTab = (props) => {
         fetchSupplierPurchaseReport(id, filter, true);
     };
 
-    const onExcelClick = () => {
-        dispatch(downloadExcel(apiBaseURL.SUPPLIER_PURCHASE_REPORT_EXCEL + "?supplier_id=" + id, null, null, false));
-    };
 
 
     return (
@@ -146,8 +145,6 @@ const PurchaseTab = (props) => {
             warehouseValue={warehouseValue}
             isLoading={isLoading}
             totalRows={totalRecord}
-            isEXCEL
-            onExcelClick={onExcelClick}
         />
     );
 };
