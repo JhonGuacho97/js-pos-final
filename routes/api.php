@@ -419,6 +419,8 @@ Route::middleware(['auth:sanctum', 'store.context'])->group(function () {
 
     //expense route
     Route::middleware('permission:manage_expenses')->group(function () {
+        Route::get('expenses/overview', [ExpenseAPIController::class, 'overview']);
+        Route::get('expenses/form-context', [ExpenseAPIController::class, 'formContext']);
         Route::resource('expenses', ExpenseAPIController::class);
     });
 
